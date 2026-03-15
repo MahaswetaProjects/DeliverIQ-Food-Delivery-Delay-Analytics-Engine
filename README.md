@@ -8,13 +8,13 @@
 
 ---
 
-## 🎯 Business Question
+## Business Question
 
 > *Which factors most strongly predict food delivery delays — and how can platforms use this to set more accurate ETAs and reduce customer churn?*
 
 ---
 
-## 📋 Key Findings
+## Key Findings
 
 | Finding | Insight |
 |---|---|
@@ -27,7 +27,7 @@
 
 ---
 
-## 🔬 Analysis Layers
+## Analysis Layers
 
 1. **EDA** — Dataset overview, distributions, class balance
 2. **Time Patterns** — Hourly delay rates, day-of-week analysis, hour×day heatmap
@@ -40,7 +40,7 @@
 
 ---
 
-## 🗂️ Project Structure
+## Project Structure
 
 ```
 📦 food-delivery-delay-decoder/
@@ -53,7 +53,7 @@
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 pip install -r requirements.txt
@@ -70,7 +70,7 @@ jupyter notebook Food_Delivery_Delay_Decoder.ipynb
 
 ---
 
-## 📊 Dataset Features
+## Dataset Features
 
 | Feature | Description |
 |---|---|
@@ -89,7 +89,7 @@ jupyter notebook Food_Delivery_Delay_Decoder.ipynb
 
 ---
 
-## 💡 Business Recommendations
+## Business Recommendations
 
 1. **Weather-Aware Dynamic ETA** — Add 15-20 min buffer during rain automatically
 2. **Peak-Hour Surge Buffer** — Extra 10-min ETA at 7–9 PM every day
@@ -99,10 +99,8 @@ jupyter notebook Food_Delivery_Delay_Decoder.ipynb
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 `Python` · `Pandas` · `NumPy` · `Matplotlib` · `Seaborn` · `Scipy` · `Streamlit` · `Power BI`
 
----
 
-*By Mahasweta Talik | Data Analytics Project*
