@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import seaborn as sns
 import io
+from database import init_db, run_query, db_exists, QUERIES
 
 st.set_page_config(page_title="Food Delivery Delay Decoder", page_icon="🍔", layout="wide")
 
@@ -37,6 +38,22 @@ def load_data():
     return df
 
 df = load_data()
+
+# ── MySQL connection check + DB init (once per session) ──────────────────────
+from database import test_connection
+ok, msg = test_connection()
+if not ok:
+    st.error(
+        f"**MySQL connection failed:** {msg}\n\n"
+        "Set these environment variables before running:\n"
+        "```\nDB_HOST=localhost\nDB_USER=root\nDB_PASSWORD=your_password\nDB_NAME=deliveriq\n```"
+    )
+    st.stop()
+
+if not db_exists():
+    with st.spinner("Loading 5,000 orders into MySQL — this takes ~10 seconds…"):
+        n = init_db()
+        st.toast(f"MySQL ready — {n:,} rows loaded into deliveriq.orders.", icon="🗄️")
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
@@ -91,7 +108,7 @@ with k5:
 st.markdown("---")
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
-t1, t2, t3, t4 = st.tabs(["⏰ Time Patterns", "🌧️ Weather & Traffic", "📍 Zone Analysis", "⭐ Rating Impact"])
+t1, t2, t3, t4, t5 = st.tabs(["⏰ Time Patterns", "🌧️ Weather & Traffic", "📍 Zone Analysis", "⭐ Rating Impact", "🗄️ SQL Lab"])
 
 # ─── Tab 1: Time Patterns ─────────────────────────────────────────────────────
 with t1:
@@ -241,6 +258,117 @@ with t4:
         st.metric("Rating Drop per 10-min Delay", f"~{abs(corr)*0.3:.2f} stars")
 
     st.markdown("**Insight:** A single delayed order loses ~0.8 stars on average. At scale, this compresses a platform's average rating below 4.0 — the psychological threshold for user trust.")
+
+# ─── Tab 5: SQL Lab ───────────────────────────────────────────────────────────
+with t5:
+    st.subheader("🗄️ SQL Lab — Live Queries on SQLite")
+    st.markdown(
+        "This dataset lives in a **MySQL database** (`deliveriq.orders`). "
+        "Every query below runs against real MySQL 8.0 — not Pandas. "
+        "Select a pre-built query or write your own in the editor."
+    )
+
+    # ── Query selector ────────────────────────────────────────────────────────
+    query_titles = [q["title"] for q in QUERIES] + ["✏️ Custom SQL"]
+    selected_title = st.selectbox("Choose a query", query_titles)
+
+    if selected_title == "✏️ Custom SQL":
+        active_query = {
+            "title": "Custom SQL",
+            "description": "Write your own SQL against the `orders` table.",
+            "sql": "SELECT zone, COUNT(*) AS total\nFROM orders\nGROUP BY zone\nORDER BY total DESC;",
+        }
+        custom_mode = True
+    else:
+        active_query = next(q for q in QUERIES if q["title"] == selected_title)
+        custom_mode = False
+
+    # ── Description ───────────────────────────────────────────────────────────
+    st.info(f"**What this shows:** {active_query['description']}")
+
+    # ── SQL editor ────────────────────────────────────────────────────────────
+    col_sql, col_run = st.columns([5, 1])
+    with col_sql:
+        sql_input = st.text_area(
+            "SQL",
+            value=active_query["sql"],
+            height=220,
+            help="Edit and run any SELECT statement against the orders table.",
+        )
+    with col_run:
+        st.markdown("<br><br><br>", unsafe_allow_html=True)
+        run_btn = st.button("▶ Run", use_container_width=True, type="primary")
+
+    # ── Execute and display ───────────────────────────────────────────────────
+    if run_btn or not custom_mode:
+        try:
+            result_df = run_query(sql_input)
+            st.success(f"Query returned **{len(result_df)} rows** × {len(result_df.columns)} columns")
+            st.dataframe(result_df, use_container_width=True, height=300)
+
+            # Quick chart if result has a numeric column and ≤20 rows
+            num_cols = result_df.select_dtypes(include='number').columns.tolist()
+            cat_cols = result_df.select_dtypes(include='object').columns.tolist()
+            if len(result_df) <= 20 and num_cols and cat_cols:
+                chart_col = st.selectbox("Quick chart — pick a metric", num_cols, key="chart_col")
+                fig, ax = plt.subplots(figsize=(9, 3.5))
+                x_labels = result_df[cat_cols[0]].astype(str)
+                ax.bar(x_labels, result_df[chart_col], color=COLORS['blue'], edgecolor='white')
+                ax.set_title(f"{chart_col} by {cat_cols[0]}", fontweight='bold')
+                ax.set_ylabel(chart_col)
+                plt.xticks(rotation=30, ha='right', fontsize=9)
+                plt.tight_layout()
+                st.pyplot(fig); plt.close()
+
+            # Download result
+            csv_out = io.StringIO()
+            result_df.to_csv(csv_out, index=False)
+            st.download_button(
+                "⬇️ Download result as CSV",
+                csv_out.getvalue(),
+                f"query_result.csv",
+                "text/csv",
+            )
+        except Exception as e:
+            st.error(f"SQL error: {e}")
+
+    # ── Schema reference ──────────────────────────────────────────────────────
+    with st.expander("📋 Table schema — orders"):
+        schema_info = {
+            "Column": [
+                "order_id","order_datetime","day_of_week","hour_of_day","is_weekend",
+                "zone","restaurant_name","restaurant_type","platform","payment_method",
+                "distance_km","weather","traffic_level","order_value_inr","order_size",
+                "partner_rating","prep_time_mins","estimated_time_mins","actual_time_mins",
+                "delay_mins","is_delayed","delay_reason","customer_rating",
+            ],
+            "Type": [
+                "TEXT (PK)","TEXT","TEXT","INTEGER","INTEGER",
+                "TEXT","TEXT","TEXT","TEXT","TEXT",
+                "REAL","TEXT","TEXT","INTEGER","TEXT",
+                "REAL","INTEGER","INTEGER","INTEGER",
+                "REAL","INTEGER","TEXT","INTEGER",
+            ],
+            "Description": [
+                "Unique order ID","Timestamp","Mon–Sun","8–23","0/1",
+                "North/South/East/West/Central","Restaurant name","Cloud Kitchen/Fast Food/…",
+                "Swiggy/Zomato/Direct App","UPI/Card/Cash/Wallet",
+                "Delivery distance in km","Clear/Light Rain/Foggy/Heavy Rain",
+                "Low/Medium/High/Very High","Order value in INR","Small/Medium/Large",
+                "Delivery partner rating (3.0–5.0)","Actual prep time","ETA shown to customer",
+                "Actual delivery time","Actual − Estimated (positive = late)",
+                "1 if delay_mins > 5","Weather/Traffic/Restaurant/Partner",
+                "Customer rating 1–5",
+            ],
+        }
+        st.dataframe(pd.DataFrame(schema_info), use_container_width=True, hide_index=True)
+
+    st.markdown(
+        "**MySQL tip:** All indexes are on `zone`, `weather`, `is_delayed`, `hour_of_day`, "
+        "`restaurant_type`, `traffic_level`, and `delay_reason` — queries on these "
+        "columns use the index and avoid a full table scan (visible via `EXPLAIN`)."
+    )
+
 
 # ── Export ────────────────────────────────────────────────────────────────────
 st.markdown("---")
