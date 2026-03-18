@@ -98,9 +98,14 @@ jupyter notebook Food_Delivery_Delay_Decoder.ipynb
 5. **Restaurant-Type Prep Buffer** — Fine Dining needs larger ETA padding
 
 ---
+## Database Layer
+- Data stored in a **MySQL database** (`deliveriq.orders`)
+- Typed schema with `VARCHAR`, `DECIMAL`, `DATETIME`, `InnoDB` engine
+- 7 performance indexes on analytical columns
+- Queries use **CTEs, window functions, CASE WHEN, HAVING, subqueries**
 
 ## Tech Stack
 
-`Python` · `Pandas` · `NumPy` · `Matplotlib` · `Seaborn` · `Scipy` · `Streamlit` · `Power BI`
+`Python` · `Pandas` · `NumPy` · `Matplotlib` · `Seaborn` · `Scipy` · `Streamlit` · `Power BI`, `MySQL`
 
 
